@@ -174,6 +174,7 @@ dependencies {
     implementation(libs.commonmark.ext.task.list.items)
 
     implementation(libs.androidx.webkit)
+    implementation(libs.androidx.browser)
 
     implementation(libs.hiddenapibypass)
 

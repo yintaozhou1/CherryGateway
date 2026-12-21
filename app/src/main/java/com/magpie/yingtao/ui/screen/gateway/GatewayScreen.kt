@@ -61,7 +61,11 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.magpie.yingtao.BuildConfig
+import com.magpie.yingtao.core.log.LogCategory
+import com.magpie.yingtao.core.log.LogEntry
+import com.magpie.yingtao.core.log.LogStore
 import com.magpie.yingtao.core.plugin.LoginKind
+import com.magpie.yingtao.core.util.Crypto
 import com.magpie.yingtao.core.plugin.ProviderRegistry
 import com.magpie.yingtao.ui.screen.gateway.AccountUi
 import com.magpie.yingtao.ui.LocalUiMode
@@ -655,6 +659,9 @@ private fun BrowserLoginDialog(
     var progress by remember { mutableStateOf(0) }
     var pageError by remember { mutableStateOf("") }
     var renderBlank by remember { mutableStateOf(false) }
+    var reloadKey by remember { mutableStateOf(0) }
+    var currentUrl by remember { mutableStateOf("") }
+    val openUrl = currentUrl.ifEmpty { state.browserUrl }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -691,15 +698,18 @@ private fun BrowserLoginDialog(
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color.White),
             ) {
-                WebLoginView(
-                    url = state.browserUrl,
-                    providerId = providerId,
-                    onCallback = onCallbackUrl,
-                    onProgress = { progress = it },
-                    onError = { pageError = it },
-                    onRenderCheck = { ok -> renderBlank = !ok },
-                    modifier = Modifier.fillMaxSize(),
-                )
+                key(reloadKey) {
+                    WebLoginView(
+                        url = state.browserUrl,
+                        providerId = providerId,
+                        onCallback = onCallbackUrl,
+                        onProgress = { progress = it },
+                        onError = { pageError = it },
+                        onRenderCheck = { ok -> renderBlank = !ok },
+                        onUrlChange = { currentUrl = it },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
                 if (renderBlank && pageError.isEmpty()) {
                     Column(
                         modifier = Modifier
@@ -709,13 +719,24 @@ private fun BrowserLoginDialog(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         AppText("该登录页未能在应用内 WebView 正常渲染", size = 13, bold = true)
-                        AppText("请点击下方按钮改用系统浏览器完成授权，完成后会自动返回应用", size = 12)
+                        AppText("可先点「重新加载」，仍无法渲染时改用系统浏览器完成授权，完成后会自动返回应用", size = 12)
                         Spacer(Modifier.height(8.dp))
-                        AppPrimaryButton(
-                            text = "用系统浏览器打开",
-                            onClick = { openExternalBrowser(context, state.browserUrl) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AppSecondaryButton(
+                                text = "重新加载",
+                                onClick = {
+                                    renderBlank = false
+                                    pageError = ""
+                                    reloadKey += 1
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            AppPrimaryButton(
+                                text = "用系统浏览器打开",
+                                onClick = { openExternalBrowser(context, openUrl) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
                 if (pageError.isNotEmpty()) {
@@ -728,10 +749,22 @@ private fun BrowserLoginDialog(
                     ) {
                         AppText("网页加载失败：$pageError", size = 12, color = Color(0xFFE05A4F))
                         Spacer(Modifier.height(6.dp))
-                        AppSecondaryButton(
-                            text = "用系统浏览器打开",
-                            onClick = { openExternalBrowser(context, state.browserUrl) },
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AppSecondaryButton(
+                                text = "重新加载",
+                                onClick = {
+                                    renderBlank = false
+                                    pageError = ""
+                                    reloadKey += 1
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            AppSecondaryButton(
+                                text = "用系统浏览器打开",
+                                onClick = { openExternalBrowser(context, openUrl) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
             }
@@ -761,7 +794,7 @@ private fun BrowserLoginDialog(
             Spacer(Modifier.height(6.dp))
             AppSecondaryButton(
                 text = "用系统浏览器打开",
-                onClick = { openExternalBrowser(context, state.browserUrl) },
+                onClick = { openExternalBrowser(context, openUrl) },
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -777,6 +810,7 @@ private fun WebLoginView(
     onProgress: (Int) -> Unit = {},
     onError: (String) -> Unit = {},
     onRenderCheck: (Boolean) -> Unit = {},
+    onUrlChange: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -784,6 +818,7 @@ private fun WebLoginView(
     val currentOnProgress by rememberUpdatedState(onProgress)
     val currentOnError by rememberUpdatedState(onError)
     val currentOnRenderCheck by rememberUpdatedState(onRenderCheck)
+    val currentOnUrlChange by rememberUpdatedState(onUrlChange)
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     DisposableEffect(Unit) {
         onDispose {
@@ -814,12 +849,20 @@ private fun WebLoginView(
                     settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
                     settings.allowContentAccess = true
                     settings.allowFileAccess = false
-                    // 去除 WebView 的 "; wv" 标记，避免上游风控页把 WebView 识别为内置浏览器而拒绝渲染；
-                    // 同时保持移动版 Chrome UA，避免桌面版布局在窄屏下错位。
-                    val originalUa = settings.userAgentString ?: ""
-                    settings.userAgentString = buildWebLoginUserAgent(originalUa)
+                    // 使用系统 WebView 默认 UA：对照测试表明默认 UA 可正常渲染两站登录页，
+                    // 强行改写 UA 会与 navigator.userAgentData 不一致，反而可能触发风控/指纹脚本异常。
                     if (com.magpie.yingtao.BuildConfig.DEBUG) {
                         WebView.setWebContentsDebuggingEnabled(true)
+                    }
+                    runCatching {
+                        val pkg = androidx.webkit.WebViewCompat.getCurrentWebViewPackage(context)
+                        webLog(
+                            providerId,
+                            "WebView 环境",
+                            "provider=${pkg?.packageName ?: "?"} ${pkg?.versionName ?: "?"} · UA=${settings.userAgentString}",
+                            0,
+                            LogCategory.SYSTEM,
+                        )
                     }
                     val wv = this
                     android.webkit.CookieManager.getInstance().apply {
@@ -832,11 +875,22 @@ private fun WebLoginView(
                         }
 
                         override fun onConsoleMessage(msg: android.webkit.ConsoleMessage?): Boolean {
-                            if (msg != null && com.magpie.yingtao.BuildConfig.DEBUG) {
+                            if (msg == null) return true
+                            val text = msg.message().orEmpty()
+                            val level = msg.messageLevel()
+                            if (com.magpie.yingtao.BuildConfig.DEBUG) {
                                 android.util.Log.d(
                                     "CherryWebView",
-                                    "[${msg.messageLevel()}] ${msg.message()} (${msg.sourceId()}:${msg.lineNumber()})",
+                                    "[$level] $text (${msg.sourceId()}:${msg.lineNumber()})",
                                 )
+                            }
+                            // 错误级别或 preload/chunk 相关日志写入应用日志，便于排查登录页空白
+                            if (level == android.webkit.ConsoleMessage.MessageLevel.ERROR ||
+                                text.contains("preload", ignoreCase = true) ||
+                                text.contains("ChunkLoad", ignoreCase = true) ||
+                                text.contains("vite:preloadError", ignoreCase = true)
+                            ) {
+                                webLog(providerId, "控制台", "${sanitizeLog(text)} (${sanitizeSource(msg.sourceId())}:${msg.lineNumber()})", 500)
                             }
                             return true
                         }
@@ -860,6 +914,12 @@ private fun WebLoginView(
                             return false
                         }
 
+                        override fun onPageStarted(view: WebView?, startedUrl: String?, favicon: android.graphics.Bitmap?) {
+                            currentOnError("")
+                            if (!startedUrl.isNullOrEmpty()) currentOnUrlChange(startedUrl)
+                            webLog(providerId, "打开页面", sanitizeSource(startedUrl), 0, LogCategory.SYSTEM)
+                        }
+
                         override fun onPageFinished(view: WebView?, finishedUrl: String?) {
                             currentOnProgress(100)
                             // 页面渲染探测：等待一段时间后检查正文是否为空，为空则提示改用系统浏览器
@@ -874,10 +934,11 @@ private fun WebLoginView(
                                             "if(i){var r=i.getBoundingClientRect();if(r.width>0&&r.height>0)return 'ok';}" +
                                             "return 'blank';}catch(e){return 'blank';}})()"
                                     "trae-cn", "trae-global" ->
-                                        "(function(){try{var s=document.querySelector('.authorization-content svg.animate-spin');" +
-                                            "var i=document.querySelector('input');" +
-                                            "if(s||i)return 'ok';" +
+                                        "(function(){try{" +
+                                            "if(location.hostname.indexOf('doubao')>=0)return 'ok';" +
                                             "if(location.pathname.indexOf('/login')>=0)return 'ok';" +
+                                            "var i=document.querySelector('input,button');" +
+                                            "if(i){var r=i.getBoundingClientRect();if(r.width>0&&r.height>0)return 'ok';}" +
                                             "return 'blank';}catch(e){return 'blank';}})()"
                                     else ->
                                         "(function(){try{var r=document.querySelector('#root,#app');" +
@@ -900,6 +961,13 @@ private fun WebLoginView(
                             if (request?.isForMainFrame == true) {
                                 currentOnError(error?.description?.toString() ?: "网络错误")
                             }
+                            webLog(
+                                providerId,
+                                if (request?.isForMainFrame == true) "加载失败" else "子资源失败",
+                                "${sanitizeSource(request?.url?.toString())} ${error?.description ?: ""} (${error?.errorCode ?: 0})",
+                                0,
+                                LogCategory.ERROR,
+                            )
                         }
 
                         override fun onRenderProcessGone(
@@ -915,9 +983,16 @@ private fun WebLoginView(
                             request: WebResourceRequest?,
                             errorResponse: android.webkit.WebResourceResponse?,
                         ) {
-                            if (request?.isForMainFrame == true) {
-                                val code = errorResponse?.statusCode ?: 0
-                                if (code >= 400) currentOnError("HTTP $code")
+                            val code = errorResponse?.statusCode ?: 0
+                            if (request?.isForMainFrame == true && code >= 400) currentOnError("HTTP $code")
+                            if (code >= 400) {
+                                webLog(
+                                    providerId,
+                                    if (request?.isForMainFrame == true) "HTTP 错误" else "子资源 HTTP 错误",
+                                    "${sanitizeSource(request?.url?.toString())} HTTP $code",
+                                    0,
+                                    LogCategory.ERROR,
+                                )
                             }
                         }
                     }
@@ -929,11 +1004,41 @@ private fun WebLoginView(
     }
 }
 
-/** 生成干净的移动版 Chrome UA：去掉 WebView 的 "; wv" 与 "Version/4.0" 标记，保持与内核一致的 Chrome 主版本。 */
-private fun buildWebLoginUserAgent(original: String): String {
-    val chrome = Regex("Chrome/(\\d+)").find(original)?.groupValues?.getOrNull(1) ?: "131"
-    return "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$chrome.0.0.0 Mobile Safari/537.36"
+/** 将 WebView 事件写入应用日志（脱敏：去掉查询参数与片段，避免记录 state/token）。 */
+private fun webLog(
+    providerId: String,
+    title: String,
+    message: String,
+    status: Int = 0,
+    category: LogCategory = LogCategory.ERROR,
+) {
+    runCatching {
+        LogStore.add(
+            LogEntry(
+                id = Crypto.randomUuid(),
+                time = System.currentTimeMillis(),
+                category = category,
+                title = "WebView · $title",
+                message = message.take(500),
+                provider = providerId,
+                status = status,
+            )
+        )
+    }
 }
+
+private fun sanitizeSource(url: String?): String {
+    if (url.isNullOrEmpty()) return ""
+    return runCatching {
+        val u = android.net.Uri.parse(url)
+        val host = u.host ?: ""
+        val path = u.path ?: ""
+        if (host.isEmpty()) url.substringBefore('?').take(160) else "$host$path"
+    }.getOrDefault(url.substringBefore('?').take(160))
+}
+
+private fun sanitizeLog(text: String): String =
+    text.replace(Regex("(?i)(state|code|token|loginSessionId)=[^&\\s]+"), "$1=***").take(300)
 
 private fun isAuthCallbackUrl(url: String, providerId: String): Boolean {
     val lower = url.lowercase()
@@ -948,25 +1053,26 @@ private fun isAuthCallbackUrl(url: String, providerId: String): Boolean {
 }
 
 private fun openExternalBrowser(context: android.content.Context, url: String) {
-    runCatching {
-        val uri = android.net.Uri.parse(url)
-        // 优先 Chrome Custom Tabs（独立浏览器上下文，保留系统登录态），不可用时回退 ACTION_VIEW
-        val browsers = listOf("com.android.chrome", "com.chrome.beta", "org.chromium.chrome", "com.brave.browser")
-        for (pkg in browsers) {
-            val tab = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
-            tab.addCategory(android.content.Intent.CATEGORY_BROWSABLE)
-            tab.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", 0xFF8B1A2B.toInt())
-            tab.setPackage(pkg)
-            tab.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (tab.resolveActivity(context.packageManager) != null) {
-                context.startActivity(tab)
-                return
-            }
-        }
+    val uri = android.net.Uri.parse(url)
+    val launched = runCatching {
+        val customTabs = androidx.browser.customtabs.CustomTabsIntent.Builder()
+            .setShowTitle(true)
+            .setUrlBarHidingEnabled(false)
+            .build()
+        customTabs.intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        customTabs.launchUrl(context, uri)
+        true
+    }.getOrDefault(false)
+    if (launched) return
+    val fallback = runCatching {
         context.startActivity(
             android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
                 .addCategory(android.content.Intent.CATEGORY_BROWSABLE)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         )
+        true
+    }.getOrDefault(false)
+    if (!fallback) {
+        android.widget.Toast.makeText(context, "未找到可用浏览器，请手动复制链接打开", android.widget.Toast.LENGTH_LONG).show()
     }
 }
