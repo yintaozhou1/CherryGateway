@@ -9,6 +9,8 @@
 - 最低系统：Android 13（API 33），目标 API 37
 - ABI：仅 `arm64-v8a`
 - 签名：仅 APK Signature Scheme v3，ZIP 16 KB 对齐
+- 本仓库：https://github.com/yintaozhou1/CherryGateway
+- 最新版本：[v1.0.5（versionCode 6）](https://github.com/yintaozhou1/CherryGateway/releases/tag/v1.0.5)，安装包见 [Releases](https://github.com/yintaozhou1/CherryGateway/releases)
 
 ## 功能概览
 
