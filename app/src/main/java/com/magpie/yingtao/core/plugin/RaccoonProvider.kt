@@ -34,7 +34,7 @@ class RaccoonProvider : UpstreamProvider {
         "商汤小浣熊（xiaohuanxiong.com）模型目录、积分余额与每日签到，支持浏览器登录、回调/Token 与手机号密码登录。"
 
     override val loginMethods = listOf(
-        LoginMethod("browser", "浏览器授权登录", "在应用内 WebView 完成小浣熊授权，自动返回", LoginKind.BROWSER),
+        LoginMethod("browser", "浏览器授权登录", "在系统浏览器中完成小浣熊授权，自动回调返回", LoginKind.BROWSER),
         LoginMethod("token", "Token / 回调链接", "粘贴 access_token、JSON 或 office-raccoon://auth/callback 链接", LoginKind.TOKEN, needsInput = true, inputHint = "粘贴 Token 或回调链接"),
         LoginMethod("password", "手机号 + 密码", "手机号与密码登录（不保存密码，无 refresh token）", LoginKind.PASSWORD, needsInput = true, inputHint = "手机号|密码"),
     )

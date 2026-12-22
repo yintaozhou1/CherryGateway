@@ -161,7 +161,11 @@ class GatewayViewModel : ViewModel() {
             is WorkBuddyProvider -> {
                 when (method.id) {
                     "browser" -> {
-                        _loginState.value = LoginDialogState(providerId, provider.name, method, waiting = true)
+                        _loginState.value = LoginDialogState(
+                            providerId, provider.name, method,
+                            instructions = "正在创建登录会话…",
+                            waiting = true,
+                        )
                         loginJob = viewModelScope.launch {
                             try {
                                 LoginWaitService.start(templateApp)
@@ -169,7 +173,7 @@ class GatewayViewModel : ViewModel() {
                                 _loginState.value = LoginDialogState(
                                     providerId, provider.name, method,
                                     browserUrl = state.authUrl,
-                                    instructions = "在下方网页或系统浏览器中完成 $provider.name 登录授权，完成后会自动返回。",
+                                    instructions = "已调起系统浏览器，请在浏览器中完成 $provider.name 登录授权，完成后会自动接续。",
                                     waiting = true,
                                 )
                                 val account = provider.waitBrowserLogin(state.state)
@@ -202,7 +206,11 @@ class GatewayViewModel : ViewModel() {
             is RaccoonProvider -> {
                 when (method.id) {
                     "browser" -> {
-                        _loginState.value = LoginDialogState(providerId, provider.name, method, waiting = true)
+                        _loginState.value = LoginDialogState(
+                            providerId, provider.name, method,
+                            instructions = "正在准备登录地址…",
+                            waiting = true,
+                        )
                         loginJob = viewModelScope.launch {
                             try {
                                 LoginWaitService.start(templateApp)
@@ -215,7 +223,7 @@ class GatewayViewModel : ViewModel() {
                                 _loginState.value = LoginDialogState(
                                     providerId, provider.name, method,
                                     browserUrl = url,
-                                    instructions = "在下方网页或系统浏览器中完成商汤小浣熊授权，完成后会自动回调。",
+                                    instructions = "已调起系统浏览器，请在浏览器中完成商汤小浣熊授权，完成后会自动回调。",
                                     waiting = true,
                                 )
                                 val callback = LoopbackCallbackServer.await()
@@ -268,7 +276,7 @@ class GatewayViewModel : ViewModel() {
                     _loginState.value = LoginDialogState(
                         providerId, provider.name, method,
                         browserUrl = url,
-                        instructions = "在下方网页或系统浏览器中完成 Trae 授权，完成后会自动回调。",
+                        instructions = "已调起系统浏览器，请在浏览器中完成 Trae 授权，完成后会自动回调。",
                         waiting = true,
                     )
                     loginJob = viewModelScope.launch {
@@ -307,8 +315,8 @@ class GatewayViewModel : ViewModel() {
         _loginState.value = _loginState.value?.copy(input = text, error = "")
     }
 
-    /** WebView 捕获到回调地址（127.0.0.1 或 office-raccoon://）时完成登录。 */
-    fun completeBrowserCallback(url: String) {
+    /** 手动粘贴回调链接（127.0.0.1 环回或 office-raccoon://）时完成登录。 */
+    private fun completeBrowserCallback(url: String) {
         val state = _loginState.value ?: return
         val provider = ProviderRegistry.byId(state.providerId) ?: return
         loginJob?.cancel()

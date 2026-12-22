@@ -17,7 +17,7 @@ import java.net.ServerSocket
 /**
  * 本地环回回调服务器：监听 127.0.0.1 的随机端口，
  * 接收浏览器登录完成后的 OAuth 回调（如 /auth/callback、/authorize），
- * 供系统浏览器 / 应用内 WebView 登录流程自动完成授权。
+ * 供系统浏览器登录流程自动完成授权。
  */
 object LoopbackCallbackServer {
     data class Callback(val path: String, val query: String) {

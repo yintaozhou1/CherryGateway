@@ -53,8 +53,8 @@ class TraeProvider(override val id: String) : UpstreamProvider {
     }
 
     override val loginMethods = listOf(
-        LoginMethod("browser", "浏览器登录", "打开 $name 授权页并自动完成登录", LoginKind.BROWSER),
-        LoginMethod("browser_enterprise", "企业账号登录", "打开企业控制台授权页登录企业席位", LoginKind.BROWSER),
+        LoginMethod("browser", "浏览器登录", "在系统浏览器中打开 $name 授权页并自动完成登录", LoginKind.BROWSER),
+        LoginMethod("browser_enterprise", "企业账号登录", "在系统浏览器中打开企业控制台授权页登录企业席位", LoginKind.BROWSER),
         LoginMethod("token", "回调 / Token", "粘贴授权回调链接或包含 token 的 JSON", LoginKind.TOKEN, needsInput = true, inputHint = "粘贴回调链接或 JSON"),
     )
 

@@ -22,7 +22,7 @@
 | `trae-cn` | Trae CN | 网页授权（环回回调） | 主目录 + CN IDE 目录合并、套餐过滤 | 个人额度包 / 企业席位额度、每日签到 |
 | `trae-global` | Trae Global | 网页授权（环回回调） | 国际版目录 | 美元额度 |
 
-- 登录：应用内 WebView（优先）与系统浏览器（Chrome Custom Tabs，失败回退 `ACTION_VIEW`）双通道；授权完成由本地环回服务器（`127.0.0.1` 随机端口）或上游 state 轮询自动接续，也支持粘贴回调链接兜底。
+- 登录：网页授权一律调起系统默认浏览器（`ACTION_VIEW`，失败回退 Chrome Custom Tabs，再失败复制登录链接），应用内不再渲染登录页；授权完成由本地环回服务器（`127.0.0.1` 随机端口）或上游 state 轮询自动接续，Trae / 小浣熊 也支持粘贴回调链接兜底。
 - 凭证：WorkBuddy 支持 `{auth, account}`、`accessToken/refreshToken` 蛇形与驼峰、数组与嵌套对象递归提取，拒绝 `$wbEncrypted`，按站点域名拒绝跨站导入；保存前向上游校验 API Key；refresh token 自动轮换。
 - 模型：按插件分组展示与折叠，解析倍率、折扣、活动折扣与低峰时段；聊天按实际 function/config/model 构造请求。
 
