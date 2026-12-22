@@ -37,11 +37,19 @@ android {
 
     val signingStore = localSigningProp("KEYSTORE_FILE")
     val signingStoreFile = if (signingStore != null) rootProject.file(signingStore) else rootProject.file("key.p12")
+    // 签名口令齐备时用正式密钥；否则 release 变体不出签名配置（可产出未签名包）。
+    val signingPassword = localSigningProp("KEYSTORE_PASSWORD")
+    val releaseSigningReady = signingStoreFile.exists() && !signingPassword.isNullOrEmpty()
+    // 显式开关：ALLOW_DEBUG_SIGNING=1（或 -PallowDebugSigning=true）时，release 变体改用 debug 密钥签名，
+    // 供本机没有正式口令时做安装验证；正式发布仍需 key.p12 + 口令。
+    val allowDebugSigning =
+        System.getenv("ALLOW_DEBUG_SIGNING")?.lowercase() in setOf("1", "true") ||
+            project.findProperty("allowDebugSigning")?.toString()?.toBoolean() == true
     signingConfigs {
         create("release") {
             if (signingStoreFile.exists()) {
                 storeFile = signingStoreFile
-                storePassword = localSigningProp("KEYSTORE_PASSWORD")
+                storePassword = signingPassword
                 keyAlias = localSigningProp("KEY_ALIAS")
                 keyPassword = localSigningProp("KEY_PASSWORD")
             }
@@ -58,7 +66,14 @@ android {
             isShrinkResources = true
             vcsInfo.include = false
             if (isPrBuild) applicationIdSuffix = ".dev"
-            signingConfig = signingConfigs.getByName("release").takeIf { it.storeFile != null }
+            signingConfig = when {
+                releaseSigningReady -> signingConfigs.getByName("release")
+                allowDebugSigning -> {
+                    logger.warn("[CherryGateway] release 使用 debug 密钥签名（ALLOW_DEBUG_SIGNING），不可用于正式发布")
+                    signingConfigs.getByName("debug")
+                }
+                else -> null
+            }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -192,6 +207,8 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.kotlinx.serialization.json)
+    // 单元测试里用真实的 org.json（Android 的 org.json 在单元测试中是空壳）
+    testImplementation(libs.org.json)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
 

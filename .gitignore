@@ -13,3 +13,6 @@ key.p12
 *.p12
 *.jks
 .aicode
+.agent-archive
+# 内部交接文档，不入库（避免环境路径、设备信息等隐私内容进入公开仓库）
+HANDOFF.md

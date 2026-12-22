@@ -25,6 +25,7 @@
 - 登录：网页授权一律调起系统默认浏览器（`ACTION_VIEW`，失败回退 Chrome Custom Tabs，再失败复制登录链接），应用内不再渲染登录页；授权完成由本地环回服务器（`127.0.0.1` 随机端口）或上游 state 轮询自动接续，Trae / 小浣熊 也支持粘贴回调链接兜底。
 - 凭证：WorkBuddy 支持 `{auth, account}`、`accessToken/refreshToken` 蛇形与驼峰、数组与嵌套对象递归提取，拒绝 `$wbEncrypted`，按站点域名拒绝跨站导入；保存前向上游校验 API Key；refresh token 自动轮换。
 - 模型：按插件分组展示与折叠，解析倍率、折扣、活动折扣与低峰时段；聊天按实际 function/config/model 构造请求。
+- 插件选项：网关页展开插件卡片后可见，默认开启、可单独关闭。WorkBuddy 的「隐去 DeepSeek Harness 的名字」移植自上游 `hide_dsh`：把 DeepSeek Harness 的名字从发给 WorkBuddy 的内容里去掉（开场白，以及说明它源码目录和 Web GUI 的那几行），路径、命令、工具与工具返回值保持原样。
 
 ### 额度与签到
 

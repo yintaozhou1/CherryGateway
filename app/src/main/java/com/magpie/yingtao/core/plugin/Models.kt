@@ -45,6 +45,14 @@ data class LoginMethod(
     val inputHint: String = "",
 )
 
+/** 插件选项（上游 magpie 插件的 option：默认开启，可关闭）。 */
+data class ProviderOption(
+    val key: String,
+    val label: String,
+    val description: String,
+    val default: Boolean = true,
+)
+
 enum class LoginKind { BROWSER, API_KEY, TOKEN, PASSWORD, PHONE_PASSWORD, PASTE_CALLBACK }
 
 data class LoginStartResult(
@@ -80,6 +88,9 @@ interface UpstreamProvider {
     val description: String
     val iconRes: Int
     val loginMethods: List<LoginMethod>
+
+    /** 插件级选项（在网关页按插件展示，默认开启，可单独关闭）。 */
+    val options: List<ProviderOption> get() = emptyList()
 
     fun accounts(): List<AccountInfo>
     suspend fun models(accountId: String? = null): List<ModelInfo>

@@ -3,6 +3,7 @@ package com.magpie.yingtao.core.plugin
 import com.magpie.yingtao.core.net.Http
 import com.magpie.yingtao.core.net.HttpResp
 import com.magpie.yingtao.core.store.AccountStore
+import com.magpie.yingtao.core.store.gatewaySettings
 import com.magpie.yingtao.core.util.Crypto
 import com.magpie.yingtao.core.util.Jwt
 import com.magpie.yingtao.core.util.SseReader
@@ -130,6 +131,14 @@ class WorkBuddyProvider(
         LoginMethod("browser", "浏览器登录", "在系统浏览器中打开 $name 官方登录页并自动完成授权", LoginKind.BROWSER),
         LoginMethod("apikey", "API Key", "在 ${site.keysUrl} 创建的 API Key", LoginKind.API_KEY, needsInput = true, inputHint = "粘贴 API Key"),
         LoginMethod("token", "导入凭证 JSON", "粘贴包含 accessToken/refreshToken 的 JSON", LoginKind.TOKEN, needsInput = true, inputHint = "粘贴 JSON"),
+    )
+
+    override val options = listOf(
+        ProviderOption(
+            key = DshNameHider.OPTION_KEY,
+            label = "隐去 DeepSeek Harness 的名字",
+            description = "把 DeepSeek Harness 的名字从发给 $name 的内容里去掉：开头那句，以及说明它源码目录和 Web GUI 的几行。路径、命令和工具保持不变。",
+        )
     )
 
     private val refreshMutex = Mutex()
@@ -972,6 +981,10 @@ class WorkBuddyProvider(
         val body = if (isAnthropic) toAnthropicBody(request, model) else prepareChatBody(request, model)
         body.put("model", model)
         body.put("stream", true)
+        // 隐去 DeepSeek Harness 的名字（默认开启，可在插件选项里关闭）
+        if (gatewaySettings.providerOption(id, DshNameHider.OPTION_KEY, true)) {
+            DshNameHider.hide(body)
+        }
         val extraHeaders = mutableMapOf<String, String>()
         if (isAnthropic) {
             extraHeaders["Accept"] = "application/json"

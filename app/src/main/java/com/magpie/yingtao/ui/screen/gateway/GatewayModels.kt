@@ -15,6 +15,14 @@ data class AccountUi(
 )
 
 @Immutable
+data class ProviderOptionUi(
+    val key: String,
+    val label: String,
+    val description: String,
+    val enabled: Boolean,
+)
+
+@Immutable
 data class ProviderUi(
     val id: String,
     val name: String,
@@ -23,6 +31,7 @@ data class ProviderUi(
     val accounts: List<AccountUi>,
     val loginMethods: List<LoginMethod>,
     val iconRes: Int = 0,
+    val options: List<ProviderOptionUi> = emptyList(),
 )
 
 @Immutable

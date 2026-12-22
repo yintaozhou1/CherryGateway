@@ -19,6 +19,7 @@ import com.magpie.yingtao.core.store.gatewaySettings
 import com.magpie.yingtao.ui.screen.gateway.AccountUi
 import com.magpie.yingtao.ui.screen.gateway.GatewayUiState
 import com.magpie.yingtao.ui.screen.gateway.LoginDialogState
+import com.magpie.yingtao.ui.screen.gateway.ProviderOptionUi
 import com.magpie.yingtao.ui.screen.gateway.ProviderUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -67,6 +68,14 @@ class GatewayViewModel : ViewModel() {
                         id = p.id, name = p.name, version = p.version,
                         description = p.description, accounts = accounts,
                         loginMethods = p.loginMethods, iconRes = p.iconRes,
+                        options = p.options.map { opt ->
+                            ProviderOptionUi(
+                                key = opt.key,
+                                label = opt.label,
+                                description = opt.description,
+                                enabled = gatewaySettings.providerOption(p.id, opt.key, opt.default),
+                            )
+                        },
                     )
                 }
             }
@@ -145,6 +154,12 @@ class GatewayViewModel : ViewModel() {
 
     fun setWeight(providerId: String, accountId: String, weight: Int) {
         RoutingEngine.setWeight(providerId, accountId, weight)
+        refresh()
+    }
+
+    /** 切换插件选项（如「隐去 DeepSeek Harness 的名字」）。 */
+    fun setProviderOption(providerId: String, key: String, enabled: Boolean) {
+        gatewaySettings.setProviderOption(providerId, key, enabled)
         refresh()
     }
 

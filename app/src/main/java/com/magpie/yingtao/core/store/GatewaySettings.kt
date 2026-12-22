@@ -96,6 +96,29 @@ class GatewaySettings {
     fun setWhitelistEnabled(v: Boolean) {
         prefs.edit().putBoolean("whitelist_enabled", v).apply(); changed()
     }
+
+    /** 插件选项表（JSON：{"providerId": {"optionKey": true}}）。 */
+    private fun allProviderOptions(): org.json.JSONObject {
+        val raw = prefs.getString("provider_options", null)
+        if (raw.isNullOrEmpty()) return org.json.JSONObject()
+        return try { org.json.JSONObject(raw) } catch (_: Throwable) { org.json.JSONObject() }
+    }
+
+    /** 读取插件选项；未设置过时用默认值。 */
+    fun providerOption(providerId: String, key: String, default: Boolean): Boolean {
+        val one = allProviderOptions().optJSONObject(providerId) ?: return default
+        return if (one.has(key)) one.optBoolean(key, default) else default
+    }
+
+    /** 写入插件选项。 */
+    fun setProviderOption(providerId: String, key: String, value: Boolean) {
+        val all = allProviderOptions()
+        val one = all.optJSONObject(providerId) ?: org.json.JSONObject()
+        one.put(key, value)
+        all.put(providerId, one)
+        prefs.edit().putString("provider_options", all.toString()).apply()
+        changed()
+    }
 }
 
 val gatewaySettings: GatewaySettings by lazy { GatewaySettings() }

@@ -66,6 +66,7 @@ import com.magpie.yingtao.ui.component.miuix.AppCardBody
 import com.magpie.yingtao.ui.component.miuix.AppDialog
 import com.magpie.yingtao.ui.component.miuix.AppPrimaryButton
 import com.magpie.yingtao.ui.component.miuix.AppSecondaryButton
+import com.magpie.yingtao.ui.component.miuix.AppSwitch
 import com.magpie.yingtao.ui.component.miuix.AppText
 import com.magpie.yingtao.ui.component.miuix.AppTextField
 import com.magpie.yingtao.ui.component.miuix.AppTitle
@@ -135,6 +136,7 @@ fun GatewayPager(
             onRouteStrategy = vm::setRouteStrategy,
             onRateLimit = vm::setRateLimitBehavior,
             onAffinity = vm::setAffinityMode,
+            onProviderOption = vm::setProviderOption,
             bottomInnerPadding = bottomInnerPadding,
         )
         UiMode.Material -> GatewayMaterial(
@@ -148,6 +150,7 @@ fun GatewayPager(
             onRouteStrategy = vm::setRouteStrategy,
             onRateLimit = vm::setRateLimitBehavior,
             onAffinity = vm::setAffinityMode,
+            onProviderOption = vm::setProviderOption,
             bottomInnerPadding = bottomInnerPadding,
         )
     }
@@ -172,6 +175,7 @@ private fun GatewayMiuix(
     onRouteStrategy: (String) -> Unit,
     onRateLimit: (String) -> Unit,
     onAffinity: (String) -> Unit,
+    onProviderOption: (String, String, Boolean) -> Unit,
     bottomInnerPadding: Dp,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
@@ -227,7 +231,7 @@ private fun GatewayMiuix(
                     )
                 }
                 items(uiState.providers, key = { it.id }) { p ->
-                    ProviderCard(p, onLogin, onLogout, onCheckin, onWeight, Modifier.padding(top = 12.dp))
+                    ProviderCard(p, onLogin, onLogout, onCheckin, onWeight, onProviderOption, Modifier.padding(top = 12.dp))
                 }
                 item { Spacer(Modifier.height(bottomInnerPadding + 12.dp)) }
             }
@@ -247,6 +251,7 @@ private fun GatewayMaterial(
     onRouteStrategy: (String) -> Unit,
     onRateLimit: (String) -> Unit,
     onAffinity: (String) -> Unit,
+    onProviderOption: (String, String, Boolean) -> Unit,
     bottomInnerPadding: Dp,
 ) {
     MaterialScaffold(
@@ -288,7 +293,7 @@ private fun GatewayMaterial(
                 )
             }
             items(uiState.providers, key = { it.id }) { p ->
-                ProviderCard(p, onLogin, onLogout, onCheckin, onWeight, Modifier.padding(top = 12.dp))
+                ProviderCard(p, onLogin, onLogout, onCheckin, onWeight, onProviderOption, Modifier.padding(top = 12.dp))
             }
             item { Spacer(Modifier.height(bottomInnerPadding + 12.dp)) }
         }
@@ -302,6 +307,7 @@ private fun ProviderCard(
     onLogout: (String, String) -> Unit,
     onCheckin: (String, String) -> Unit,
     onWeight: (String, String, Int) -> Unit,
+    onProviderOption: (String, String, Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -349,6 +355,28 @@ private fun ProviderCard(
                             onClick = { onLogin(provider.id, method) },
                             modifier = Modifier.fillMaxWidth(),
                         )
+                    }
+                }
+                if (provider.options.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    AppTitle("插件选项")
+                    Spacer(Modifier.height(6.dp))
+                    provider.options.forEach { option ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                AppText(option.label, size = 13)
+                                AppText(option.description, size = 11)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            AppSwitch(
+                                checked = option.enabled,
+                                onCheckedChange = { onProviderOption(provider.id, option.key, it) },
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
                     }
                 }
             }
